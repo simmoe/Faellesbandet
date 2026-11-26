@@ -7,7 +7,15 @@
  * migration-helper. `rawInput` bevares som læsbar fallback i
  * dokumentet og holdes i sync ved save via `serializeRows`.
  */
-import { cleanSectionHeader, isChordLine, isSectionHeader, sectionHeaderType, transposeBassLine } from './chordFormatter';
+import {
+	CHORD_PATTERN,
+	cleanSectionHeader,
+	isChordLine,
+	isSectionHeader,
+	normalizeAccidentals,
+	sectionHeaderType,
+	transposeBassLine
+} from './chordFormatter';
 
 export type Row =
 	| { kind: 'blank' }
@@ -177,26 +185,45 @@ export function sectionBodySignature(rows: Row[], section: Section): string {
 	return parts.join('\n');
 }
 
-/** Chord lines only, so a later chorus in a new key is not treated as a repeat. */
-export function chordSignature(rows: Row[]): string {
-	return rows
-		.filter((row) => row.kind === 'chord')
-		.map((row) => row.text.replace(/\s+/g, ' ').trim())
-		.filter(Boolean)
-		.join('\n');
+const chordToken = new RegExp(CHORD_PATTERN, 'g');
+
+/** Chord names in order, without bar lines and beat spacers. */
+export function chordSymbols(rows: Row[]): string[] {
+	const symbols: string[] = [];
+	for (const row of rows) {
+		if (row.kind !== 'chord') continue;
+		for (const match of row.text.matchAll(chordToken)) {
+			symbols.push(normalizeAccidentals(match[0]));
+		}
+	}
+	return symbols;
+}
+
+/** True when one chorus is the other played once or several times in a row. */
+export function chordSequenceRepeats(current: string[], shown: string[]): boolean {
+	if (current.length === 0 || shown.length === 0) return current.length === shown.length;
+	return sequenceTiles(current, shown) || sequenceTiles(shown, current);
+}
+
+function sequenceTiles(longer: string[], unit: string[]): boolean {
+	if (longer.length % unit.length !== 0) return false;
+	for (let i = 0; i < longer.length; i++) {
+		if (longer[i] !== unit[i % unit.length]) return false;
+	}
+	return true;
 }
 
 /**
  * Formstykker that chord-print already treats as form-only: empty bodies,
- * user-collapsed sections, later choruses with the same chords, and 1:1
- * repeats of an earlier same-type stykke. A chorus whose chords differ
- * stays open, so a modulation is still readable.
+ * user-collapsed sections, later choruses that repeat chords already shown,
+ * and 1:1 repeats of an earlier same-type stykke. A chorus in a new key
+ * stays open. A later chorus that only restates those chords stays folded.
  */
 export function compactRepeatHeaderIdxs(rows: Row[], extraCollapsed: number[] = []): number[] {
 	const sections = buildSections(rows);
 	const out = new Set(extraCollapsed.filter((idx) => Number.isInteger(idx) && idx >= 0));
 	const seenByType = new Map<string, string[]>();
-	const seenChorusChords = new Set<string>();
+	const seenChorusChords: string[][] = [];
 
 	for (const section of sections) {
 		if (out.has(section.headerIdx)) continue;
@@ -206,12 +233,12 @@ export function compactRepeatHeaderIdxs(rows: Row[], extraCollapsed: number[] = 
 			continue;
 		}
 		if (section.type === 'chorus') {
-			const chords = chordSignature(rows.slice(section.bodyStart, section.bodyEnd));
-			if (seenChorusChords.has(chords)) {
+			const chords = chordSymbols(rows.slice(section.bodyStart, section.bodyEnd));
+			if (seenChorusChords.some((shown) => chordSequenceRepeats(chords, shown))) {
 				out.add(section.headerIdx);
 				continue;
 			}
-			seenChorusChords.add(chords);
+			seenChorusChords.push(chords);
 		}
 		const previous = seenByType.get(section.type) ?? [];
 		if (previous.includes(signature)) {
