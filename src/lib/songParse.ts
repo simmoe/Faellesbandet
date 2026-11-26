@@ -177,16 +177,26 @@ export function sectionBodySignature(rows: Row[], section: Section): string {
 	return parts.join('\n');
 }
 
+/** Chord lines only, so a later chorus in a new key is not treated as a repeat. */
+export function chordSignature(rows: Row[]): string {
+	return rows
+		.filter((row) => row.kind === 'chord')
+		.map((row) => row.text.replace(/\s+/g, ' ').trim())
+		.filter(Boolean)
+		.join('\n');
+}
+
 /**
  * Formstykker that chord-print already treats as form-only: empty bodies,
- * user-collapsed sections, later choruses, and 1:1 repeats of an earlier
- * same-type stykke.
+ * user-collapsed sections, later choruses with the same chords, and 1:1
+ * repeats of an earlier same-type stykke. A chorus whose chords differ
+ * stays open, so a modulation is still readable.
  */
 export function compactRepeatHeaderIdxs(rows: Row[], extraCollapsed: number[] = []): number[] {
 	const sections = buildSections(rows);
 	const out = new Set(extraCollapsed.filter((idx) => Number.isInteger(idx) && idx >= 0));
 	const seenByType = new Map<string, string[]>();
-	let seenFullChorus = false;
+	const seenChorusChords = new Set<string>();
 
 	for (const section of sections) {
 		if (out.has(section.headerIdx)) continue;
@@ -196,11 +206,12 @@ export function compactRepeatHeaderIdxs(rows: Row[], extraCollapsed: number[] = 
 			continue;
 		}
 		if (section.type === 'chorus') {
-			if (seenFullChorus) {
+			const chords = chordSignature(rows.slice(section.bodyStart, section.bodyEnd));
+			if (seenChorusChords.has(chords)) {
 				out.add(section.headerIdx);
 				continue;
 			}
-			seenFullChorus = true;
+			seenChorusChords.add(chords);
 		}
 		const previous = seenByType.get(section.type) ?? [];
 		if (previous.includes(signature)) {

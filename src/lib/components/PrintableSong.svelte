@@ -10,6 +10,7 @@
 	import { renderBarLine, sectionHeaderType, transposeBassLine } from '$lib/chordFormatter';
 	import {
 		buildSections,
+		chordSignature,
 		groupChordLyricPairs,
 		parseRows,
 		transposeRows,
@@ -74,7 +75,7 @@
 				}
 			];
 		}
-		let seenFullChorus = false;
+		const shownChorusChords = new Set<string>();
 		return built.map((section) => {
 			const sectionRows = rs
 				.slice(section.bodyStart, section.bodyEnd)
@@ -87,12 +88,13 @@
 			let chorusCue = '';
 			let rows = compact ? [] : sectionRows;
 			if (!compact && section.type === 'chorus') {
-				if (!seenFullChorus) {
-					framed = true;
-					seenFullChorus = true;
-				} else {
+				const chords = chordSignature(sectionRows.map(({ row }) => row));
+				if (shownChorusChords.has(chords)) {
 					chorusCue = firstChorusCue(sectionRows);
 					rows = [];
+				} else {
+					framed = true;
+					shownChorusChords.add(chords);
 				}
 			}
 			return {
