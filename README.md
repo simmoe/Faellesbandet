@@ -32,16 +32,9 @@ chord_bands/{bandId}                    — band-doc med memberUids
   setlists/{setlistId}                  — sætliste med songOrder
 ```
 
-## Firestore Rules — VIGTIGT
+## Firestore- og Storage-regler
 
-`firestore.rules` deles med mat-teacher og AI Hub i samme Firebase-projekt. Filen i repoet er fuld merged version (alle tre apps' blokke). **Følg [`firestore-rules-safety`](~/.cursor/skills/firestore-rules-safety/SKILL.md)** før hver `firebase deploy --only firestore:rules`:
-
-```bash
-node scripts/fetch-live-rules.mjs   # henter live rules → scripts/.live-firestore.rules.txt (gitignored)
-diff scripts/.live-firestore.rules.txt firestore.rules
-# Hvis kun vores chord_*-blokke skiller sig ud → safe at deploye
-firebase deploy --only firestore:rules --project p5-firebase-eebc1
-```
+Reglerne for hele `p5-firebase-eebc1` ligger i `~/Documents/github/cursor-global-setup/firebase-rules/`. Dette repo har ingen regelfiler. En ændring i `chord_*`-reglerne: `npm run rules:fetch` i cursor-global-setup, ret filen der, commit, `npm run rules:deploy`.
 
 ## Firebase Functions — VIGTIGT
 
