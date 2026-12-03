@@ -157,14 +157,35 @@
 			.sort((a, b) => a.title.localeCompare(b.title, 'da'));
 	});
 
-	type SongLetterGroup = { letter: string; songs: SongDoc[] };
+	type SongLetterGroup = { key: string; letter: string; songs: SongDoc[] };
 
 	function songLetter(title: string): string {
 		const ch = title.trim().charAt(0).toLocaleUpperCase('da');
 		return /[A-ZÆØÅ]/.test(ch) ? ch : '#';
 	}
 
+	/** En kategori vises i sin egen rækkefølge, delt i sæt som i hæftet. */
+	const categorySetGroups = $derived.by<SongLetterGroup[] | null>(() => {
+		if (!activeCategory) return null;
+		const visible = new Map(filteredSongs.map((song) => [song.id, song]));
+		const order = printOrderForCategory(activeCategory);
+		const hasSets = order.some((entry) => entry.type === 'set');
+		const groups: SongLetterGroup[] = [
+			{ key: 'set-start', letter: hasSets ? '1. sæt' : '', songs: [] }
+		];
+		order.forEach((entry, index) => {
+			if (entry.type === 'set') {
+				groups.push({ key: entry.id, letter: setLabelForOrderIndex(order, index), songs: [] });
+				return;
+			}
+			const song = visible.get(entry.songId);
+			if (song) groups[groups.length - 1].songs.push(song);
+		});
+		return groups.filter((group) => group.songs.length > 0);
+	});
+
 	const groupedSongs = $derived.by<SongLetterGroup[]>(() => {
+		if (categorySetGroups) return categorySetGroups;
 		const groups = new Map<string, SongDoc[]>();
 		for (const song of filteredSongs) {
 			const letter = songLetter(song.title);
@@ -174,7 +195,7 @@
 		}
 		return [...groups.entries()]
 			.sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b, 'da')))
-			.map(([letter, group]) => ({ letter, songs: group }));
+			.map(([letter, group]) => ({ key: letter, letter, songs: group }));
 	});
 
 	function onSearchInput(): void {
@@ -1014,9 +1035,11 @@
 		</div>
 	{:else}
 		<div class="song-alpha">
-			{#each groupedSongs as group (group.letter)}
-				<section class="letter-group" aria-labelledby={`letter-${group.letter}`}>
-					<h2 class="letter-head" id={`letter-${group.letter}`}>{group.letter}</h2>
+			{#each groupedSongs as group (group.key)}
+				<section class="letter-group" aria-labelledby={group.letter ? `letter-${group.key}` : undefined}>
+					{#if group.letter}
+						<h2 class="letter-head" id={`letter-${group.key}`}>{group.letter}</h2>
+					{/if}
 					<ul class="letter-list">
 						{#each group.songs as song (song.id)}
 							<li>
