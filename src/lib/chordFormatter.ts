@@ -9,9 +9,12 @@
 
 // Regex: rod + modifier + valgfri bass-tone. `H` er dansk/tysk for B (fx `Hm`).
 export const CHORD_PATTERN = '[A-H][#b]?(?:[majsudigotb0-9#\\+\\-\\(\\)\\^∆°ø]*)(?:/[A-H][#b]?)?';
+// "No chord": bandet stopper, sangeren fortsætter alene. Skrives `N.C.`, `NC` m.fl.
+const NO_CHORD_PATTERN = 'N\\.?C\\.?(?![\\w#])';
+const noChordRegex = new RegExp(`^${NO_CHORD_PATTERN}$`);
 // En akkord-linje består af akkord-tokens og/eller `-`-spacers (placeholders
 // for tomme slag) adskilt af whitespace. `|` strippes inden test.
-const chordOrSpacerToken = `(?:${CHORD_PATTERN}|-+)`;
+const chordOrSpacerToken = `(?:${NO_CHORD_PATTERN}|${CHORD_PATTERN}|-+)`;
 const chordOnlyLineRegex = new RegExp(`^${chordOrSpacerToken}(\\s+${chordOrSpacerToken})*$`);
 
 /**
@@ -87,7 +90,11 @@ export function renderBarLine(line: string, transpose: number = 0): string {
 			for (let n = 0; n < tok.length; n++) pushSpacer();
 			continue;
 		}
-		const name = transpose === 0 ? normalizeAccidentals(tok) : transposeChord(tok, transpose);
+		const name = noChordRegex.test(tok)
+			? 'N.C.'
+			: transpose === 0
+				? normalizeAccidentals(tok)
+				: transposeChord(tok, transpose);
 		out.push(`<b class="bass-chord">${escapeHtml(name)}</b>`);
 	}
 	return out.join('');
@@ -268,7 +275,9 @@ export function decodeHtmlEntities(text: string): string {
  * `normalizeAccidentals`.
  */
 function transposeChordsInLine(line: string, semitones: number): string {
-	return normalizeChordLineMarkers(line).replace(new RegExp(CHORD_PATTERN, 'g'), (chord) => {
+	const tokens = new RegExp(`${NO_CHORD_PATTERN}|${CHORD_PATTERN}`, 'g');
+	return normalizeChordLineMarkers(line).replace(tokens, (chord) => {
+		if (noChordRegex.test(chord)) return chord;
 		const transposed = transposeChord(chord, semitones);
 		if (transposed.length === chord.length) return transposed;
 		if (transposed.length < chord.length) {
