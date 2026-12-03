@@ -7,8 +7,8 @@
  * fil er klassificering, transponering og HTML-entity-dekodning.
  */
 
-// Regex: rod + modifier + valgfri bass-tone
-export const CHORD_PATTERN = '[A-G][#b]?(?:[majsudigotb0-9#\\+\\-\\(\\)\\^∆°ø]*)(?:/[A-G][#b]?)?';
+// Regex: rod + modifier + valgfri bass-tone. `H` er dansk/tysk for B (fx `Hm`).
+export const CHORD_PATTERN = '[A-H][#b]?(?:[majsudigotb0-9#\\+\\-\\(\\)\\^∆°ø]*)(?:/[A-H][#b]?)?';
 // En akkord-linje består af akkord-tokens og/eller `-`-spacers (placeholders
 // for tomme slag) adskilt af whitespace. `|` strippes inden test.
 const chordOrSpacerToken = `(?:${CHORD_PATTERN}|-+)`;
@@ -33,7 +33,7 @@ function normalizeChordLineMarkers(line: string): string {
 	return line
 		.replace(/\*/g, '')
 		.replace(/(^|\s)\+(?=\s|$)/g, ' ')
-		.replace(/([A-G][#b]?(?:[majsudigotb0-9#\+\-\(\)\^∆°ø]*)(?:\/[A-G][#b]?)?)\+(?=\s|$)/g, '$1');
+		.replace(/([A-H][#b]?(?:[majsudigotb0-9#\+\-\(\)\^∆°ø]*)(?:\/[A-H][#b]?)?)\+(?=\s|$)/g, '$1');
 }
 
 // ============================================================================
@@ -170,13 +170,14 @@ const FLAT_TO_SHARP: Record<string, string> = {
 	Eb: 'D#',
 	Gb: 'F#',
 	Ab: 'G#',
-	Bb: 'A#'
+	Bb: 'A#',
+	H: 'B'
 };
 
 /** Transponer én akkord (root + modifier + evt. /bass) med n halvtoner. */
 export function transposeChord(chord: string, semitones: number): string {
 	if (semitones === 0) return normalizeAccidentals(chord);
-	const re = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/;
+	const re = /^([A-H][#b]?)([^/]*)(?:\/([A-H][#b]?))?$/;
 	const m = chord.match(re);
 	if (!m) return normalizeAccidentals(chord);
 	const [, root, modifier, bass] = m;
