@@ -89,6 +89,14 @@ export function getFns(): Functions {
 	return _functions;
 }
 
+/** URL for one of this app's HTTP functions (not callables). */
+export function functionUrl(name: string): string {
+	if (useFunctionsEmu || useFullEmu) {
+		return `http://localhost:5001/${firebaseConfig.projectId}/europe-west1/${name}`;
+	}
+	return `https://europe-west1-${firebaseConfig.projectId}.cloudfunctions.net/${name}`;
+}
+
 export function getStorageBucket(): FirebaseStorage {
 	if (_storage) return _storage;
 	_storage = getStorage(getFirebaseApp());

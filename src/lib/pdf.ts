@@ -21,7 +21,7 @@ import ChordSongbookCover from './components/ChordSongbookCover.svelte';
 import PrintableSong from './components/PrintableSong.svelte';
 import SongbookToc from './components/SongbookToc.svelte';
 import { categoryImageDataUrl } from './firebase/images';
-import { toCircularWideAngle } from './circleImage';
+import { toCircleCrop } from './circleImage';
 import {
 	buildSongbookTocPages,
 	tocPageCountForSongs,
@@ -270,7 +270,7 @@ async function inlineCategoryImage(meta: CategoryMeta | undefined): Promise<Cate
 	if (!imageUrl) imageUrl = await urlToDataUrl(meta.imageUrl);
 	if (!imageUrl?.startsWith('data:')) return meta;
 	try {
-		imageUrl = await toCircularWideAngle(imageUrl);
+		imageUrl = await toCircleCrop(imageUrl);
 	} catch (err) {
 		console.warn('Kunne ikke lave cirkulært kategori-billede:', err);
 	}

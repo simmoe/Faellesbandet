@@ -1,19 +1,21 @@
-import { httpsCallable } from 'firebase/functions';
-import { getFns } from './client';
+import { getFirebaseAuth, functionUrl } from './client';
 
-/** Hent optagelsens bytes via funktionen, så Storage-CORS ikke blokerer overdub. */
+/**
+ * Hent optagelsens bytes via funktionen, så Storage-CORS ikke blokerer
+ * overdub. Funktionen streamer filen, så der er ingen størrelsesgrænse
+ * ud over uploadens.
+ */
 export async function recordingAudioBytes(path: string): Promise<ArrayBuffer> {
 	if (!path) throw new Error('Optagelsen mangler en fil.');
-	const callable = httpsCallable<{ path: string }, { dataUrl: string }>(
-		getFns(),
-		'recordingAudioDataUrl'
-	);
-	const result = await callable({ path });
-	const dataUrl = result.data?.dataUrl;
-	if (!dataUrl?.startsWith('data:audio/')) {
-		throw new Error('Kunne ikke hente optagelsen.');
+	const user = getFirebaseAuth().currentUser;
+	if (!user) throw new Error('Du skal være logget ind.');
+	const token = await user.getIdToken();
+	const response = await fetch(`${functionUrl('recordingAudio')}?path=${encodeURIComponent(path)}`, {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+	if (!response.ok) {
+		const reason = await response.text().catch(() => '');
+		throw new Error(reason || 'Kunne ikke hente optagelsen.');
 	}
-	const response = await fetch(dataUrl);
-	if (!response.ok) throw new Error('Kunne ikke hente optagelsen.');
 	return response.arrayBuffer();
 }

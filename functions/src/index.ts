@@ -5,7 +5,7 @@
  * Auth: alle callables kræver at request.auth.uid findes i
  *       chord_bands/faellesbandet.memberUids (samme allowlist som rules).
  */
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret } from 'firebase-functions/params';
 import { initializeApp, getApps } from 'firebase-admin/app';
@@ -108,37 +108,71 @@ export const categoryImageDataUrl = onCall<CategoryImageDataUrlRequest>(
 	}
 );
 
-interface RecordingAudioDataUrlRequest {
-	path?: string;
-}
+const RECORDING_ORIGINS = [
+	'https://faellesbandet.web.app',
+	'https://faellesbandet.firebaseapp.com',
+	/^http:\/\/localhost(:\d+)?$/
+];
 
-export const recordingAudioDataUrl = onCall<RecordingAudioDataUrlRequest>(
-	{ memory: '512MiB', timeoutSeconds: 60 },
-	async (req) => {
-		await assertBandMember(req.auth?.uid);
-		const path = (req.data?.path ?? '').toString().trim();
+/**
+ * Stream a rehearsal take to a band member, so an overdub can load its
+ * backing without Storage CORS and without a callable's response cap.
+ * GET ?path=chord_bands/faellesbandet/recordings/... with a Firebase ID
+ * token as `Authorization: Bearer`.
+ */
+export const recordingAudio = onRequest(
+	{ memory: '512MiB', timeoutSeconds: 120, cors: RECORDING_ORIGINS },
+	async (req, res) => {
+		if (req.method !== 'GET') {
+			res.status(405).send('Kun GET.');
+			return;
+		}
+		const token = (req.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+		let uid: string | undefined;
+		try {
+			uid = token ? (await getAuth().verifyIdToken(token)).uid : undefined;
+		} catch {
+			uid = undefined;
+		}
+		try {
+			await assertBandMember(uid);
+		} catch (err) {
+			const code = err instanceof HttpsError && err.code === 'unauthenticated' ? 401 : 403;
+			res.status(code).send(err instanceof Error ? err.message : 'Ingen adgang.');
+			return;
+		}
+
+		const path = (req.query.path ?? '').toString().trim();
 		const allowedPrefix = `chord_bands/${BAND_ID}/recordings/`;
 		if (!path.startsWith(allowedPrefix) || path.includes('..')) {
-			throw new HttpsError('invalid-argument', 'Ugyldig optagelse.');
+			res.status(400).send('Ugyldig optagelse.');
+			return;
 		}
 		const file = getStorage().bucket('p5-firebase-eebc1.appspot.com').file(path);
 		const [exists] = await file.exists();
 		if (!exists) {
-			throw new HttpsError('not-found', 'Optagelsen findes ikke.');
+			res.status(404).send('Optagelsen findes ikke.');
+			return;
 		}
 		const [metadata] = await file.getMetadata();
 		const contentType = (metadata.contentType ?? 'audio/webm').split(';')[0];
 		if (!contentType.startsWith('audio/')) {
-			throw new HttpsError('failed-precondition', 'Filen er ikke lyd.');
+			res.status(415).send('Filen er ikke lyd.');
+			return;
 		}
-		const size = Number(metadata.size ?? 0);
-		if (size > 7 * 1024 * 1024) {
-			throw new HttpsError('failed-precondition', 'Optagelsen er for lang til overdub.');
-		}
-		const [buffer] = await file.download();
-		return {
-			dataUrl: `data:${contentType};base64,${buffer.toString('base64')}`
-		};
+		res.set('Content-Type', contentType);
+		res.set('Cache-Control', 'private, no-store');
+		await new Promise<void>((resolve) => {
+			file
+				.createReadStream()
+				.on('error', () => {
+					if (!res.headersSent) res.status(500).send('Kunne ikke læse optagelsen.');
+					else res.end();
+					resolve();
+				})
+				.on('end', () => resolve())
+				.pipe(res);
+		});
 	}
 );
 

@@ -14,7 +14,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"deploy": "npm run deploy:web",
-		"deploy:fns": "firebase deploy --only functions:fetchUgTab,functions:categoryImageDataUrl,functions:recordingAudioDataUrl,functions:inviteBandMember,functions:updateMyProfile,functions:removeBandMember,functions:listBandMembers",
+		"deploy:fns": "firebase deploy --only functions:fetchUgTab,functions:categoryImageDataUrl,functions:recordingAudio,functions:inviteBandMember,functions:updateMyProfile,functions:removeBandMember,functions:listBandMembers",
 		"deploy:web": "npm run build && firebase deploy --only hosting",
 		"bootstrap:band": "node scripts/bootstrap-band.mjs"
 	},
