@@ -1,11 +1,9 @@
 /**
  * Fællesbandet — checked-in meta JSON.
  *
- * `members` er den fulde allowlist over hvem der må logge ind og redigere
- * sangbogen. Tilføj nye medlemmer her, commit, deploy — og medlemmet kan
- * logge ind med Google. Firestore-rules bruger samme allowlist via
- * `chord_bands/faellesbandet`-dokumentet (memberUids / memberEmails),
- * så husk også at opdatere det dokument når listen ændres.
+ * `members` er kun startlisten til `scripts/bootstrap-band.mjs`. Hvem der
+ * må logge ind, står i `memberUids` på `chord_bands/faellesbandet` i
+ * Firestore; nye medlemmer inviteres fra appen (`inviteBandMember`).
  */
 export const BAND = {
 	id: 'faellesbandet',

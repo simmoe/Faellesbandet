@@ -56,7 +56,7 @@ function audioConstraints(): MediaTrackConstraints {
 	} as MediaTrackConstraints);
 }
 
-function connectMusicChain(ctx: AudioContext, source: MediaStreamAudioSourceNode) {
+function connectMusicChain(ctx: AudioContext, source: AudioNode) {
 	const rumble = ctx.createBiquadFilter();
 	rumble.type = 'highpass';
 	rumble.frequency.value = 72;
@@ -101,11 +101,15 @@ function connectMusicChain(ctx: AudioContext, source: MediaStreamAudioSourceNode
 
 /**
  * Put the mic in both ears. A headset plug often carries the signal on only
- * one side; keeping just the left channel writes a silent file.
+ * one side; keeping just the left channel writes a silent file. A mono mic
+ * arrives on both sides, so the sum is halved to keep its level. Use it on
+ * the mic, before any limiter: after one it would push the peaks past full
+ * scale.
  */
 export function centerMono(ctx: AudioContext, input: AudioNode): ChannelMergerNode {
 	const split = ctx.createChannelSplitter(2);
 	const sum = ctx.createGain();
+	sum.gain.value = 0.5;
 	const merge = ctx.createChannelMerger(2);
 	input.connect(split);
 	split.connect(sum, 0);
@@ -134,13 +138,13 @@ export async function startSongRecording(
 	if (ctx.state === 'suspended') await ctx.resume();
 	const playback = await openPlaybackTap(ctx);
 
-	const source = ctx.createMediaStreamSource(stream);
+	const source = centerMono(ctx, ctx.createMediaStreamSource(stream));
 	const chain = connectMusicChain(ctx, source);
 	const analyser = ctx.createAnalyser();
 	analyser.fftSize = 2048;
 	analyser.smoothingTimeConstant = 0.55;
 	const dest = ctx.createMediaStreamDestination();
-	centerMono(ctx, chain).connect(dest);
+	chain.connect(dest);
 	const silent = ctx.createGain();
 	silent.gain.value = 0;
 

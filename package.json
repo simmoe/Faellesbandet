@@ -13,8 +13,8 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"deploy": "npm run build && firebase deploy --only hosting,functions",
-		"deploy:fns": "firebase deploy --only functions",
+		"deploy": "npm run deploy:web",
+		"deploy:fns": "firebase deploy --only functions:fetchUgTab,functions:categoryImageDataUrl,functions:recordingAudioDataUrl,functions:inviteBandMember,functions:updateMyProfile,functions:removeBandMember,functions:listBandMembers",
 		"deploy:web": "npm run build && firebase deploy --only hosting",
 		"bootstrap:band": "node scripts/bootstrap-band.mjs"
 	},

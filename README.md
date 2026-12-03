@@ -8,7 +8,7 @@
 - **SvelteKit 2 + Svelte 5 (runes)** — moderne, små bundles, hostes som static fra Firebase
 - **Firebase** — Auth (Google), Firestore (sangbog + sætlister), Cloud Functions (UG-fetch), Hosting
 - **Tailwind v4** — design tokens i `src/app.css`
-- Delt Firebase-projekt med `mat-teacher` og `NEXT AI Design Hub` — collections er præfikset `chord_*` for at undgå konflikter
+- Delt Firebase-projekt `p5-firebase-eebc1` med flere andre apps — collections er præfikset `chord_*` for at undgå konflikter
 
 ## Kom i gang
 
@@ -21,7 +21,7 @@ npm run dev:all      # Alt på én gang
 
 ## Login
 
-Kun medlemmer af Fællesbandet kan logge ind. Listen ligger checked-in i [`src/lib/data/band.ts`](./src/lib/data/band.ts) — tilføj nye medlemmer dér og commit.
+Kun medlemmer af Fællesbandet kan logge ind. Adgangen styres af `memberUids` på `chord_bands/faellesbandet` i Firestore; både appen (`src/lib/auth.svelte.ts`) og reglerne tjekker den. Nye medlemmer inviteres fra appen (`inviteBandMember`), som opretter kontoen, tilføjer uid'et og sender en mail. [`src/lib/data/band.ts`](./src/lib/data/band.ts) bruges kun af bootstrap-scriptet.
 
 ## Datamodel (Firestore)
 
@@ -58,18 +58,20 @@ Engangs-script der opretter `chord_bands/faellesbandet`-dokumentet med UID'er sl
 npm run bootstrap:band
 ```
 
-Forudsætter `secrets/firebase-adminsdk.json` (symlink eller kopi af mat-teacher's service account — det er samme Firebase-projekt). Idempotent: kan køres igen når nye medlemmer er tilføjet i `src/lib/data/band.ts`.
+Forudsætter `secrets/firebase-adminsdk.json` (symlink eller kopi af mat-teacher's service account — det er samme Firebase-projekt). Idempotent. Kun til at oprette bandet første gang; nye medlemmer inviteres fra appen.
 
 ## Legacy
 
 Den oprindelige rene-HTML-version (single-page chord formatter) ligger i [`legacy/`](./legacy/) som kørbar fallback og inspirationskilde.
 
-## Faser
+## Deploy
 
-- [x] **0–1**: SvelteKit-scaffold, Google-login, Firebase-mønstre fra mat-teacher
-- [ ] **2**: Cloud Function `fetchUgTab` til Ultimate Guitar-import
-- [ ] **3**: Editor-route — port af chord-formatter-logikken til TypeScript
-- [ ] **4**: Sangbog (CRUD i Firestore)
-- [ ] **5**: Sætliste + drag-reorder
-- [ ] **6**: Transponering + capo
-- [ ] **7**: Print/PDF-eksport
+`npm run deploy` (= `deploy:web`) bygger og deployer kun hosting. `npm run deploy:fns` deployer denne apps navngivne functions. Hosting-predeploy nægter, hvis checkout'en er dirty eller bagud for live.
+
+## Funktioner
+
+- Sangbog med kategorier (intro, billede, farve, rækkefølge med sæt-markører) — kategorierne er bandets sætlister
+- Import fra Ultimate Guitar (`fetchUgTab`) eller indsat tekst
+- WYSIWYG akkord/tekst-editor med bas-linjer, transponering, kolonnelayout og sammenklappede sektioner
+- Spil-visning i fuldskærm, print og PDF (band- og publikumsudgave)
+- Øveoptagelser med overdub, metronom, mikrofonvalg og stemmeapparat

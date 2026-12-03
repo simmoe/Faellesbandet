@@ -1,7 +1,8 @@
 /**
  * Overdub: play the existing take in the headphones, record a new voice
  * through a short vocal chain (body cut, presence, plate), and print one
- * mixed file. A count-in (1, 2, 3, clap) measures how late the clap arrives
+ * mixed file. The previous take is set to a fixed peak and the new voice is
+ * ridden to its sung level, so neither drowns the other. A count-in (1, 2, 3, clap) measures how late the clap arrives
  * against the click the singer actually heard, and that offset delays the
  * backing into the mix.
  */
@@ -26,6 +27,52 @@ function voiceConstraints(): MediaTrackConstraints {
 		googHighpassFilter: false
 	} as MediaTrackConstraints);
 }
+
+/**
+ * Sung level of a signal: the power of the 50 ms windows that sit within
+ * 20 dB of the loudest one. Pauses and room noise do not pull it down.
+ */
+function sungLevel(buffer: AudioBuffer): { peak: number; level: number } {
+	const rate = buffer.sampleRate;
+	const win = Math.max(1, Math.round(rate * 0.05));
+	const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+	const powers: number[] = [];
+	let peak = 0;
+	for (let start = 0; start < buffer.length; start += win) {
+		const end = Math.min(buffer.length, start + win);
+		let sum = 0;
+		for (const data of channels) {
+			for (let i = start; i < end; i++) {
+				const v = data[i];
+				sum += v * v;
+				const a = Math.abs(v);
+				if (a > peak) peak = a;
+			}
+		}
+		powers.push(sum / ((end - start) * channels.length));
+	}
+	const loudest = Math.max(0, ...powers);
+	const sung = powers.filter((p) => p >= loudest * 0.01);
+	const power = sung.length ? sung.reduce((a, b) => a + b, 0) / sung.length : 0;
+	return { peak, level: Math.sqrt(power) };
+}
+
+/** dB to gain. */
+const gainOf = (db: number) => Math.pow(10, db / 20);
+
+/**
+ * A Web Audio compressor adds its own makeup gain (the spec raises the gain
+ * at full scale to the power 0.6). This is that gain for a hard knee, so a
+ * limiter's ceiling can be set exactly.
+ */
+function autoMakeupDb(thresholdDb: number, ratio: number): number {
+	return 0.6 * -thresholdDb * (1 - 1 / ratio);
+}
+
+/** The previous take peaks here in the mix, leaving room for the new voice. */
+const BACKING_PEAK = 0.5;
+/** Highest peak in the printed file. */
+const CEILING_DB = -1.5;
 
 /** One beat of the clap measurement. Slow enough that a clap can sit on the fourth. */
 const COUNT_BEAT = 0.7;
@@ -293,7 +340,7 @@ export async function startOverdub(
 			backingBytes.then((bytes) => ctx.decodeAudioData(bytes.slice(0)))
 		]);
 		stream = micStream;
-		const mic = ctx.createMediaStreamSource(micStream);
+		const mic = centerMono(ctx, ctx.createMediaStreamSource(micStream));
 		playback = await openPlaybackTap(ctx);
 		const monitor = playback.node;
 
@@ -342,8 +389,14 @@ export async function startOverdub(
 		tailLp.frequency.value = 6400;
 		tailLp.Q.value = 0.7;
 
+		// Rides the new voice to the level of the previous take. Set from the
+		// sung level after the vocal compressor, see `ride` below.
+		const backingLevel = sungLevel(backing);
+		const printedGain = backingLevel.peak > 0 ? Math.min(2, BACKING_PEAK / backingLevel.peak) : 1;
+		const voiceTarget = Math.max(0.01, backingLevel.level * printedGain);
 		const makeup = ctx.createGain();
-		makeup.gain.value = 1.9;
+		let voiceLevel = gainOf(-20);
+		makeup.gain.value = Math.min(8, Math.max(0.125, voiceTarget / voiceLevel));
 		const dry = ctx.createGain();
 		dry.gain.value = 1;
 		const wet = ctx.createGain();
@@ -373,7 +426,7 @@ export async function startOverdub(
 		const heard = ctx.createGain();
 		heard.gain.value = 0.88;
 		const printed = ctx.createGain();
-		printed.gain.value = 0.66;
+		printed.gain.value = printedGain;
 		const align = ctx.createDelay(0.8);
 		align.delayTime.value = 0;
 
@@ -393,28 +446,53 @@ export async function startOverdub(
 		voiceAlign.connect(mix);
 		printed.connect(mix);
 
-		const glue = ctx.createDynamicsCompressor();
-		glue.threshold.value = -18;
-		glue.knee.value = 8;
-		glue.ratio.value = 1.6;
-		glue.attack.value = 0.01;
-		glue.release.value = 0.18;
-
+		// Brickwall at -6 dBFS, then a fixed gain so a full-scale sum lands
+		// on the ceiling after the compressor's own makeup.
+		const limitDb = -6;
+		const limitRatio = 20;
 		const limit = ctx.createDynamicsCompressor();
-		limit.threshold.value = -1.5;
+		limit.threshold.value = limitDb;
 		limit.knee.value = 0;
-		limit.ratio.value = 20;
-		limit.attack.value = 0.002;
-		limit.release.value = 0.05;
+		limit.ratio.value = limitRatio;
+		limit.attack.value = 0.001;
+		limit.release.value = 0.08;
+		const ceiling = ctx.createGain();
+		const fullScaleOut = limitDb * (1 - 1 / limitRatio) + autoMakeupDb(limitDb, limitRatio);
+		ceiling.gain.value = gainOf(CEILING_DB - fullScaleOut);
 
 		const analyser = ctx.createAnalyser();
 		analyser.fftSize = 2048;
 		analyser.smoothingTimeConstant = 0.55;
 		const dest = ctx.createMediaStreamDestination();
-		mix.connect(glue);
-		glue.connect(limit);
-		centerMono(ctx, limit).connect(dest);
+		mix.connect(limit);
+		limit.connect(ceiling);
+		ceiling.connect(dest);
 		vocal.connect(analyser);
+
+		const rider = ctx.createAnalyser();
+		rider.fftSize = 2048;
+		vocal.connect(rider);
+		const rideData = new Float32Array(rider.fftSize);
+		let sungSeconds = 0;
+		let lastRide = 0;
+		/** Follow the sung level of the new voice and pull it to the previous take. */
+		const ride = () => {
+			const now = ctx.currentTime;
+			const dt = lastRide ? Math.min(0.2, now - lastRide) : 0.05;
+			lastRide = now;
+			rider.getFloatTimeDomainData(rideData);
+			let sum = 0;
+			for (let i = 0; i < rideData.length; i++) sum += rideData[i] * rideData[i];
+			const rms = Math.sqrt(sum / rideData.length);
+			if (rms < gainOf(-45)) return;
+			if (sungSeconds > 2 && rms < voiceLevel * 0.1) return;
+			sungSeconds += dt;
+			const tau = sungSeconds < 2 ? 0.3 : 1.5;
+			const k = 1 - Math.exp(-dt / tau);
+			voiceLevel = Math.sqrt(voiceLevel * voiceLevel + k * (rms * rms - voiceLevel * voiceLevel));
+			const gain = Math.min(8, Math.max(0.125, voiceTarget / voiceLevel));
+			makeup.gain.setTargetAtTime(gain, now, 0.25);
+		};
 
 		const chunks: BlobPart[] = [];
 		let recorder: MediaRecorder;
@@ -450,8 +528,10 @@ export async function startOverdub(
 		let startedAt = 0;
 		let countTimers: ReturnType<typeof setTimeout>[] = [];
 		let metroTimer: ReturnType<typeof setInterval> | null = null;
+		let rideTimer: ReturnType<typeof setInterval> | null = null;
 
 		const teardown = () => {
+			if (rideTimer) clearInterval(rideTimer);
 			if (tail) clearTimeout(tail);
 			for (const timer of countTimers) clearTimeout(timer);
 			if (metroTimer) clearInterval(metroTimer);
@@ -541,6 +621,7 @@ export async function startOverdub(
 		}
 
 		raf = requestAnimationFrame(tick);
+		rideTimer = setInterval(ride, 50);
 		startedAt = performance.now();
 		recorder.start(1000);
 		backingSrc.start(startAt);
