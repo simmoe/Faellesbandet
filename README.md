@@ -34,7 +34,7 @@ chord_bands/{bandId}                    — band-doc med memberUids
 
 ## Firestore- og Storage-regler
 
-Reglerne for hele `p5-firebase-eebc1` ligger i `~/Documents/github/cursor-global-setup/firebase-rules/`. Dette repo har ingen regelfiler. En ændring i `chord_*`-reglerne: `npm run rules:fetch` i cursor-global-setup, ret filen der, commit, `npm run rules:deploy`.
+Reglerne for hele `p5-firebase-eebc1` ligger i `~/Documents/github/personal-assistant/infra/firebase-rules/`. Dette repo har ingen regelfiler. En ændring i `chord_*`-reglerne: `npm run rules:fetch` i personal-assistant, ret filen der, commit, `npm run rules:deploy`.
 
 ## Firebase Functions — VIGTIGT
 

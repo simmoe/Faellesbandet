@@ -2,7 +2,7 @@
 	"hosting": {
 		"site": "faellesbandet",
 		"predeploy": [
-			"node $HOME/Documents/github/cursor-global-setup/scripts/require-published-deploy.mjs --repo faellesbandet --live https://faellesbandet.web.app/deployed.json --out build/deployed.json"
+			"node $HOME/.claude/bin/require-published-deploy.mjs --repo faellesbandet --live https://faellesbandet.web.app/deployed.json --out build/deployed.json"
 		],
 		"public": "build",
 		"ignore": [
