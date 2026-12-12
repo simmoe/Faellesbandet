@@ -94,8 +94,24 @@ function restoreStyles(el: HTMLElement, saved: SavedStyles): void {
 	saved.el.style.setProperty('--pdf-layout-scale', saved.layoutScale);
 }
 
+/**
+ * Let Svelte and the browser settle, then force a synchronous reflow.
+ * Not requestAnimationFrame: Chrome pauses it in hidden tabs, so a big export
+ * froze the moment you switched tab (The Real Book, 72 songs, never finished).
+ * A MessageChannel message is not throttled in the background, and reading
+ * offsetHeight makes the browser lay the page out right away.
+ */
+function yieldTask(): Promise<void> {
+	return new Promise<void>((r) => {
+		const ch = new MessageChannel();
+		ch.port1.onmessage = () => r();
+		ch.port2.postMessage(null);
+	});
+}
+
 async function waitForLayout(): Promise<void> {
-	await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+	await yieldTask();
+	void document.body.offsetHeight;
 }
 
 async function waitForAudienceLayout(root: HTMLElement): Promise<void> {
@@ -525,7 +541,7 @@ export async function exportSongsAsPdf(
 
 	// Vent på at Svelte's tick + browser-layout (fonts, grid) er færdig.
 	await tick();
-	await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+	await waitForLayout();
 	await waitForImages(wrapper);
 	await waitForLayout();
 
