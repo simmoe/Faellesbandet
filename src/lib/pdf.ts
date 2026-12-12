@@ -426,7 +426,11 @@ async function pagesToPdf(pages: HTMLElement[], opts: ExportOptions): Promise<vo
 			scale: renderScale,
 			backgroundColor: '#ffffff',
 			useCORS: true,
-			logging: false
+			logging: false,
+			// Skip the other off-screen pages: cloning every page for every snapshot
+			// makes large songbooks quadratic and can crash the tab.
+			ignoreElements: (el) =>
+				el !== pageEl && el.classList?.contains('pdf-snapshot-page') && !el.contains(pageEl)
 		});
 		await stampCoverPhoto(pageEl, canvas);
 		restoreStyles(pageEl, saved);
