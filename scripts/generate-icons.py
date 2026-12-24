@@ -17,6 +17,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "scripts" / "brand" / "logo-night-source.jpg"
+# Home-screen icon: the two heads and the note from the sketch in front of the moon.
+APP_SOURCE = ROOT / "scripts" / "brand" / "app-icon.png"
 NOTES_SOURCE = ROOT / "scripts" / "brand" / "favicon-notes.png"
 STATIC = ROOT / "static"
 NAVY = (15, 23, 42, 255)
@@ -207,24 +209,21 @@ def main() -> None:
 		raise SystemExit(f"Missing note source: {NOTES_SOURCE}")
 	STATIC.mkdir(exist_ok=True)
 
-	# Homepage / app icons: full cold-moon circular logo
+	# Homepage: full cold-moon circular logo
 	mark = master_mark()
-	app = flatten_navy(padded(mark, 0.04, 512))
-	maskable = Image.new("RGBA", (512, 512), NAVY)
-	inner = padded(mark, 0.14, 420)
-	maskable.paste(inner, ((512 - 420) // 2, (512 - 420) // 2), inner)
-	maskable_rgb = maskable.convert("RGB")
+	# App icons: full-bleed tile, the phone rounds the corners
+	app = Image.open(APP_SOURCE).convert("RGB")
 
 	# Favicon only: one note on a dark-blue disc
 	notes = load_note_masks()
 	fav = favicon_mark(512, notes)
 
 	save_png(padded(mark, 0.06, 256), STATIC / "logo-mark.png")
-	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "faellesbandet-icon-v2.png")
+	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "faellesbandet-icon-v3.png")
 	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "apple-touch-icon.png")
 	save_png(app.resize((192, 192), Image.Resampling.LANCZOS), STATIC / "icon-192.png")
 	save_png(app.resize((512, 512), Image.Resampling.LANCZOS), STATIC / "icon-512.png")
-	save_png(maskable_rgb, STATIC / "icon-512-maskable.png")
+	save_png(app.resize((512, 512), Image.Resampling.LANCZOS), STATIC / "icon-512-maskable.png")
 	save_png(favicon_mark(32, notes), STATIC / "favicon-32.png")
 	save_png(favicon_mark(32, notes), STATIC / "favicon-32x32.png")
 	save_png(favicon_mark(96, notes), STATIC / "favicon-96x96.png")
