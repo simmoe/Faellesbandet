@@ -219,7 +219,7 @@ def main() -> None:
 	fav = favicon_mark(512, notes)
 
 	save_png(padded(mark, 0.06, 256), STATIC / "logo-mark.png")
-	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "faellesbandet-icon-v3.png")
+	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "faellesbandet-icon-v4.png")
 	save_png(app.resize((180, 180), Image.Resampling.LANCZOS), STATIC / "apple-touch-icon.png")
 	save_png(app.resize((192, 192), Image.Resampling.LANCZOS), STATIC / "icon-192.png")
 	save_png(app.resize((512, 512), Image.Resampling.LANCZOS), STATIC / "icon-512.png")
