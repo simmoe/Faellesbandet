@@ -62,6 +62,12 @@ export interface YoutubeLink {
 	url: string;
 }
 
+/** Den originale indspilning på YouTube, så bandet kan høre sangen. */
+export interface OriginalVideo {
+	title: string;
+	url: string;
+}
+
 /** Ét skridt tilbage efter overdub. Selve listen viser stadig kun den aktuelle optagelse. */
 export interface SongRecordingPrevious {
 	url: string;
@@ -117,6 +123,8 @@ export interface SongDoc {
 	categories?: string[];
 	sourceUrl?: string;
 	notes?: string;
+	/** Originalen på YouTube. Mangler den, viser siden et link til YouTubes søgning. */
+	originalVideo?: OriginalVideo | null;
 	/** YouTube-links under sangens oplysninger. Alle medlemmer kan tilføje. */
 	youtubeLinks?: YoutubeLink[];
 	/** Øveoptagelser under sangens oplysninger. Alle medlemmer kan tilføje. */

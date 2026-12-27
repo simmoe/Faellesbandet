@@ -1,21 +1,44 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import type { YoutubeLink } from '$lib/types';
+	import type { OriginalVideo, YoutubeLink } from '$lib/types';
 	import { youtubeEmbedUrl, youtubeWatchUrl } from '$lib/youtube';
 
 	interface Props {
+		original?: OriginalVideo | null;
+		searchUrl: string;
+		onOriginalChange: (video: OriginalVideo | null) => void;
 		links: YoutubeLink[];
 		onAdd: (link: YoutubeLink) => void;
 		onRemove: (id: string) => void;
 		readOnly?: boolean;
 	}
 
-	const { links, onAdd, onRemove, readOnly = false }: Props = $props();
+	const {
+		original = null,
+		searchUrl,
+		onOriginalChange,
+		links,
+		onAdd,
+		onRemove,
+		readOnly = false
+	}: Props = $props();
+
+	let originalDraft = $state('');
+	let originalError = $state<string | null>(null);
+
+	function submitOriginal(event: SubmitEvent) {
+		event.preventDefault();
+		const url = youtubeWatchUrl(originalDraft.trim());
+		originalError = url ? null : 'Skriv et gyldigt YouTube-link.';
+		if (!url) return;
+		onOriginalChange({ title: 'Hør sangen', url });
+		originalDraft = '';
+	}
 
 	let titleDraft = $state('');
 	let urlDraft = $state('');
 	let error = $state<string | null>(null);
-	let playing = $state<YoutubeLink | null>(null);
+	let playing = $state<OriginalVideo | null>(null);
 	let modalHost: HTMLDivElement | undefined = $state();
 
 	const embedSrc = $derived(playing ? youtubeEmbedUrl(playing.url) : null);
@@ -68,6 +91,46 @@
 		addLink();
 	}
 </script>
+
+<div class="info-field">
+	<span>Original</span>
+	<div class="yt-block">
+		{#if original}
+			<div class="yt-row">
+				<button type="button" class="yt-title" onclick={() => (playing = original)}>
+					▶ {original.title}
+				</button>
+				{#if !readOnly}
+					<button
+						type="button"
+						class="yt-remove"
+						title="Fjern eller skift"
+						aria-label="Fjern originalen"
+						onclick={() => onOriginalChange(null)}
+					>
+						×
+					</button>
+				{/if}
+			</div>
+		{:else}
+			<a class="yt-title" href={searchUrl} target="_blank" rel="noopener">▶ Find på YouTube</a>
+			{#if !readOnly}
+			<form class="yt-add" onsubmit={submitOriginal}>
+				<input
+					class="info-input"
+					type="url"
+					bind:value={originalDraft}
+					placeholder="YouTube-link til sangen"
+				/>
+				<button type="submit" class="yt-add-btn">Tilføj</button>
+			</form>
+			{#if originalError}
+				<p class="yt-error">{originalError}</p>
+			{/if}
+			{/if}
+		{/if}
+	</div>
+</div>
 
 <div class="info-field">
 	<span>Videoer</span>

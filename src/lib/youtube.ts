@@ -32,3 +32,10 @@ export function youtubeEmbedUrl(value: string): string | null {
 	const id = youtubeVideoId(value);
 	return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
 }
+
+/** YouTubes egen søgning. "Misc …" er Ultimate Guitars hylder, ikke kunstnere. */
+export function youtubeSearchUrl(title: string, artist: string): string {
+	const by = /^misc\b/i.test(artist.trim()) ? '' : artist.trim();
+	const query = encodeURIComponent(`${by} ${title.trim()}`.trim());
+	return `https://www.youtube.com/results?search_query=${query}`;
+}

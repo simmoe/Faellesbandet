@@ -11,6 +11,7 @@
 		saveCategoryColors,
 		deleteSongRecordingFile,
 		saveSongChordChart,
+		saveSongOriginalVideo,
 		saveSongRecordings,
 		subscribeCategoryColors,
 		subscribeCategoryMeta,
@@ -29,6 +30,7 @@
 	import EditableSong from '$lib/components/EditableSong.svelte';
 	import PracticeView from '$lib/components/PracticeView.svelte';
 	import CategoryPicker from '$lib/components/CategoryPicker.svelte';
+	import { youtubeSearchUrl } from '$lib/youtube';
 	import SongYoutubeLinks from '$lib/components/SongYoutubeLinks.svelte';
 	import SongRecordings from '$lib/components/SongRecordings.svelte';
 	import SongChordChart from '$lib/components/SongChordChart.svelte';
@@ -74,6 +76,7 @@
 		SongDoc,
 		SongRecording,
 		SongRecordingPrevious,
+		OriginalVideo,
 		YoutubeLink
 	} from '$lib/types';
 
@@ -99,13 +102,14 @@
 	let infoOpen = $state(false);
 	let practiceOpen = $state(false);
 	let youtubeLinks = $state<YoutubeLink[]>([]);
+	let originalVideo = $state<OriginalVideo | null>(null);
 	let recordings = $state<SongRecording[]>([]);
 	let chordChartUrl = $state('');
 	let chordChartPath = $state('');
 	let chartUploading = $state(false);
 	let chartError = $state<string | null>(null);
 	const hasInfoPanel = $derived(
-		canEdit || youtubeLinks.length > 0 || recordings.length > 0 || !!chordChartUrl
+		canEdit || !!title.trim()
 	);
 
 	let allSongs = $state<SongDoc[]>([]);
@@ -168,6 +172,7 @@
 		collapsedSections = [...(s.collapsedSections ?? [])];
 		applyDisplayFlags(s, !authState.loading && !authState.user);
 		youtubeLinks = [...(s.youtubeLinks ?? [])];
+		originalVideo = s.originalVideo ?? null;
 		recordings = [...(s.recordings ?? [])];
 		chordChartUrl = s.chordChartUrl ?? '';
 		chordChartPath = s.chordChartPath ?? '';
@@ -347,6 +352,17 @@
 	function onCollapsedSectionsChange(next: CollapsedSections) {
 		collapsedSections = next;
 		scheduleSave();
+	}
+
+	async function setOriginalVideo(video: OriginalVideo | null) {
+		if (!song || !authState.user) return;
+		originalVideo = video;
+		try {
+			await saveSongOriginalVideo(song.id, video, authState.user.uid);
+		} catch (err) {
+			saveStatus = 'error';
+			saveError = err instanceof Error ? err.message : 'Ukendt fejl';
+		}
 	}
 
 	function addYoutubeLink(link: YoutubeLink) {
@@ -1651,6 +1667,9 @@
 									{/if}
 								{/if}
 								<SongYoutubeLinks
+									original={originalVideo}
+									searchUrl={youtubeSearchUrl(title, artist)}
+									onOriginalChange={(video) => void setOriginalVideo(video)}
 									links={youtubeLinks}
 									onAdd={addYoutubeLink}
 									onRemove={removeYoutubeLink}

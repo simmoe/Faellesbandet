@@ -23,7 +23,13 @@ import {
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getDb, getStorageBucket, COL } from './client';
 import { BAND } from '$lib/data/band';
-import type { CategoryColorMap, CategoryMetaMap, SongDoc, SongRecording } from '$lib/types';
+import type {
+	CategoryColorMap,
+	CategoryMetaMap,
+	OriginalVideo,
+	SongDoc,
+	SongRecording
+} from '$lib/types';
 import { decodeHtmlEntities } from '$lib/chordFormatter';
 import { migrateSong } from '$lib/migrate';
 import type { Row } from '$lib/songParse';
@@ -274,6 +280,18 @@ export async function saveSongRecordings(
 ): Promise<void> {
 	await updateDoc(songRef(id), {
 		recordings,
+		updatedBy: uid,
+		updatedAt: serverTimestamp()
+	});
+}
+
+export async function saveSongOriginalVideo(
+	id: string,
+	originalVideo: OriginalVideo | null,
+	uid: string
+): Promise<void> {
+	await updateDoc(songRef(id), {
+		originalVideo,
 		updatedBy: uid,
 		updatedAt: serverTimestamp()
 	});
